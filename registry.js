@@ -22,7 +22,7 @@ window.ENTRIES = [
   {
     name: "GIF Optimizer",
     path: "gif-optimizer/",
-    description: "Shrink an animated GIF with Gifsicle and compare the results, or convert it to a WebM video.",
+    description: "Shrink a GIF, or turn a GIF, MP4, or MOV into a smaller GIF and a WebM video, with trimming.",
     category: "Images"
   }
 ];

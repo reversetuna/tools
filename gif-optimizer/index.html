@@ -9,13 +9,13 @@
     main { padding: 48px 0 0; }
     main h1 { font-size: 32px; }
     .lead { margin-top: 12px; max-width: 620px; }
-    section { margin-top: 48px; }
+    section { margin-top: 56px; }
     section h2 { margin-bottom: 16px; }
 
     .drop {
       display: block;
       margin-top: 32px;
-      padding: 56px 24px;
+      padding: 48px 24px;
       border: 2px dashed #000;
       text-align: center;
       cursor: pointer;
@@ -25,57 +25,64 @@
     .drop strong { display: block; font-size: 24px; font-weight: 600; line-height: 1.1; }
     .drop span { display: block; margin-top: 8px; font-size: 14px; }
 
+    [hidden] { display: none !important; }
     .error { margin-top: 16px; padding: 12px 16px; border: 1px solid #000; border-left: 6px solid #b3261e; }
 
-    /* Flush grid of result cards, same rule pattern as the homepage. */
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      padding: 1px 0 0 1px;
-    }
-    .card {
-      display: flex;
-      flex-direction: column;
-      margin: -1px 0 0 -1px;
-      border: 1px solid #000;
-      min-width: 0;
-    }
-    .card .preview {
+    /* Large picture on the left, compact controls or list on the right. */
+    .split { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 40px; align-items: start; }
+    @media (max-width: 820px) { .split { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
+
+    .stage {
       display: flex;
       align-items: center;
       justify-content: center;
-      height: 220px;
-      padding: 12px;
+      min-height: 240px;
       background: var(--band);
-      border-bottom: 1px solid #000;
     }
-    .card .preview img, .card .preview video { max-width: 100%; max-height: 100%; display: block; }
-    .card .body { display: flex; flex-direction: column; flex: 1; gap: 6px; padding: 16px; }
-    .card h3 { font-weight: 700; }
-    .card .flags { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
-    .card .size { font-size: 24px; font-weight: 600; line-height: 1.1; margin-top: 6px; }
-    .card .delta { font-size: 14px; }
-    .card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; }
-    .card.best { outline: 2px solid var(--gold); outline-offset: -3px; }
+    .stage img, .stage video, .stage canvas { display: block; max-width: 100%; max-height: 70vh; height: auto; }
+    .stage-name { margin-top: 8px; font-size: 14px; }
+    @media (min-width: 821px) { .sticky { position: sticky; top: 16px; } }
+
+    .facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 28px; padding: 0; list-style: none; }
+    .facts li span { display: block; font-size: 14px; }
+    .facts li b { font-size: 24px; font-weight: 600; line-height: 1.2; }
+
+    .field { margin-bottom: 20px; }
+    .field label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-weight: 600; }
+    .field label output { font-weight: 400; font-variant-numeric: tabular-nums; }
+    .field select { width: 100%; }
+    .field input[type="range"] { width: 100%; margin: 0; accent-color: #000; }
+    .field small { display: block; margin-top: 4px; font-size: 14px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
     button { padding: 12px 16px; }
     button.plain { background: #fff; color: #000; border: 1px solid #000; padding: 11px 15px; }
     button:disabled { opacity: 0.4; cursor: default; }
 
-    .facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; padding: 0; list-style: none; }
-    .facts li span { display: block; font-size: 14px; color: var(--muted); }
-    .facts li b { font-size: 24px; font-weight: 600; line-height: 1.2; }
+    .note { font-size: 14px; min-height: 1.4em; margin-bottom: 8px; }
+
+    /* Result rows, separated by rules. The selected row is shown in the large picture. */
+    .rows { border-top: 1px solid #000; }
+    .row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 4px 16px;
+      padding: 14px 12px 14px 14px;
+      border-bottom: 1px solid #000;
+      border-left: 6px solid transparent;
+      cursor: pointer;
+    }
+    .row:hover { background: var(--band); }
+    .row:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+    .row.selected { border-left-color: var(--gold); }
+    .row h3 { font-weight: 700; }
+    .row .flags { font-size: 14px; overflow-wrap: anywhere; }
+    .row .size { font-size: 24px; font-weight: 600; line-height: 1.1; text-align: right; font-variant-numeric: tabular-nums; }
+    .row .delta { font-size: 14px; text-align: right; }
+    .row .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .row .actions:empty { display: none; }
 
     .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 48px; }
-    .field { margin-bottom: 20px; }
-    .field label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-weight: 600; }
-    .field label output { font-weight: 400; }
-    .field select { width: 100%; }
-    .field input[type="range"] { width: 100%; margin: 0; accent-color: #000; }
-    .field small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
-    .note { font-size: 14px; }
-    #customSlot, #webmSlot { margin-top: 24px; }
-    #customSlot .card, #webmSlot .card { margin: 0; }
   </style>
 </head>
 <body>
@@ -86,24 +93,67 @@
 
     <main>
       <h1>GIF Optimizer</h1>
-      <p class="lead">Shrink an animated GIF with Gifsicle and compare the results side by side, or convert it to a WebM video. The file never leaves your browser.</p>
+      <p class="lead">Shrink a GIF, or turn a GIF, MP4, or MOV into a smaller GIF and a WebM video. Trim the start and end first if you need to.</p>
 
       <label class="drop" id="drop" tabindex="0">
-        <strong>Drop a GIF Here</strong>
-        <span>or click to choose a file</span>
-        <input type="file" id="file" accept="image/gif,.gif" hidden>
+        <strong>Drop a GIF or Video Here</strong>
+        <span>GIF, MP4, or MOV. Click to choose a file instead.</span>
+        <input type="file" id="file" accept="image/gif,video/mp4,video/quicktime,.gif,.mp4,.mov,.m4v" hidden>
       </label>
       <p class="error" id="error" hidden></p>
 
-      <section id="originalSection" hidden>
-        <h2>Original</h2>
-        <ul class="facts" id="facts"></ul>
+      <section id="sourceSection" hidden>
+        <h2>Source</h2>
+        <div class="split">
+          <div>
+            <div class="stage" id="sourceStage"></div>
+          </div>
+          <div>
+            <ul class="facts" id="facts"></ul>
+
+            <div class="field">
+              <label for="trimStart">Start <output id="trimStartOut"></output></label>
+              <input type="range" id="trimStart" min="0" max="1000" step="10" value="0">
+            </div>
+            <div class="field">
+              <label for="trimEnd">End <output id="trimEndOut"></output></label>
+              <input type="range" id="trimEnd" min="0" max="1000" step="10" value="1000">
+              <small id="trimLength"></small>
+            </div>
+
+            <div class="pair" id="videoFields" hidden>
+              <div class="field">
+                <label for="fps">Frame rate</label>
+                <select id="fps">
+                  <option value="10">10 per second</option>
+                  <option value="15" selected>15 per second</option>
+                  <option value="20">20 per second</option>
+                  <option value="30">30 per second</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="maxWidth">Width</label>
+                <select id="maxWidth"></select>
+              </div>
+            </div>
+
+            <button type="button" id="convert">Convert</button>
+          </div>
+        </div>
       </section>
 
       <section id="resultsSection" hidden>
         <h2>Results</h2>
-        <p class="note" id="progress"></p>
-        <div class="grid" id="results"></div>
+        <div class="split">
+          <div class="sticky">
+            <div class="stage" id="resultStage"></div>
+            <p class="stage-name" id="resultName"></p>
+          </div>
+          <div>
+            <p class="note" id="progress"></p>
+            <div class="rows" id="results"></div>
+          </div>
+        </div>
       </section>
 
       <section id="settingsSection" hidden>
@@ -121,12 +171,11 @@
             <div class="field">
               <label for="lossy">Lossy <output id="lossyOut"></output></label>
               <input type="range" id="lossy" min="0" max="200" step="5" value="0">
-              <small>0 keeps every pixel. Higher values allow more visible noise for a smaller file.</small>
+              <small>Higher values allow more visible noise for a smaller file.</small>
             </div>
             <div class="field">
               <label for="colors">Colors <output id="colorsOut"></output></label>
               <input type="range" id="colors" min="0" max="256" step="2" value="0">
-              <small>0 keeps the original palette. A GIF can hold at most 256 colors.</small>
             </div>
             <div class="field">
               <label for="colorMethod">Color reduction method</label>
@@ -146,14 +195,13 @@
                 <option value="ordered">Ordered</option>
                 <option value="halftone">Halftone</option>
               </select>
-              <small>Color method and dither only matter when Colors is above 0.</small>
+              <small>Color reduction method and dither apply only when Colors is reduced.</small>
             </div>
             <div class="field">
               <label for="scale">Scale <output id="scaleOut"></output></label>
               <input type="range" id="scale" min="10" max="100" step="5" value="100">
             </div>
-            <button type="button" id="runCustom">Optimize GIF</button>
-            <div id="customSlot"></div>
+            <button type="button" class="secondary" id="runCustom">Optimize GIF</button>
           </div>
 
           <div>
@@ -176,20 +224,20 @@
                 <option value="#ffffff" selected>White</option>
                 <option value="#000000">Black</option>
               </select>
-              <small>WebM video made here has no transparency, so clear areas of the GIF are filled with this color.</small>
+              <small>The WebM has no transparency. Clear areas of a GIF are filled with this color.</small>
             </div>
             <button type="button" class="secondary" id="runWebm">Convert to WebM</button>
-            <div id="webmSlot"></div>
           </div>
         </div>
       </section>
     </main>
 
     <footer class="footer">
-      GIF compression by <a href="https://github.com/kohler/gifsicle">Gifsicle</a> (GPL version 2), run in the browser through
-      <a href="https://github.com/renzhezhilu/gifsicle-wasm-browser">gifsicle-wasm-browser</a>.
-      GIF decoding by <a href="https://github.com/matt-way/gifuct-js">gifuct-js</a>.
-      WebM files written with <a href="https://github.com/Vanilagy/webm-muxer">webm-muxer</a>.
+      Uses <a href="https://github.com/kohler/gifsicle">Gifsicle</a> (GPL version 2),
+      <a href="https://github.com/renzhezhilu/gifsicle-wasm-browser">gifsicle-wasm-browser</a>,
+      <a href="https://github.com/matt-way/gifuct-js">gifuct-js</a>,
+      <a href="https://github.com/mattdesl/gifenc">gifenc</a>, and
+      <a href="https://github.com/Vanilagy/webm-muxer">webm-muxer</a>.
     </footer>
   </div>
 
