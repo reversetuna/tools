@@ -1,0 +1,103 @@
+/* Shared base styles for the homepage and for every page in this repo. */
+@font-face {
+  font-family: "Figtree";
+  src: url("fonts/figtree.woff2") format("woff2");
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #fdfdfd;
+  --text: #000000;
+  --muted: #5c5c5c;
+  --line: #e6e6e6;
+  --band: #f4f4f4;
+  --gold: #daa520;
+  --gold-text: #af8000;
+  --page: 1100px;
+}
+
+* { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Figtree", sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 600; line-height: 1.1; }
+h1 { font-size: 48px; }
+h2 { font-size: 24px; }
+h3 { font-size: 16px; }
+p { margin: 0; }
+
+a { color: inherit; }
+
+.page {
+  max-width: var(--page);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* Top bar used on every page. */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  height: 56px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.bar a { text-decoration: none; }
+.bar a:hover { text-decoration: underline; }
+.bar .here { font-weight: 700; }
+.bar nav { display: flex; gap: 24px; }
+
+button, input, select, textarea {
+  font: inherit;
+  color: inherit;
+  border-radius: 0;
+}
+
+input[type="text"], input[type="search"], input[type="number"], select, textarea {
+  padding: 12px 16px;
+  background: #fff;
+  border: 1px solid #000;
+  outline: none;
+}
+input:focus, select:focus, textarea:focus {
+  outline: 2px solid var(--gold);
+  outline-offset: -2px;
+}
+
+button, .button {
+  display: inline-block;
+  padding: 16px 24px;
+  background: var(--gold);
+  color: #000;
+  border: 0;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+button.secondary, .button.secondary { background: #000; color: var(--gold); }
+
+table { border-collapse: collapse; font-size: 14px; }
+th, td { padding: 10px 15px; border-bottom: 1px solid var(--line); text-align: left; }
+th { font-weight: 700; }
+
+.footer {
+  margin-top: 96px;
+  padding: 24px 0 48px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
