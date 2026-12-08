@@ -8,16 +8,6 @@ import { parseGIF, decompressFrames } from "./vendor/gifuct.mjs";
 import { GIFEncoder, quantize, applyPalette } from "./vendor/gifenc.mjs";
 import { Muxer, ArrayBufferTarget } from "./vendor/webm-muxer.mjs";
 
-// The GIF versions made automatically on every conversion.
-const PRESETS = [
-  { title: "Lossless", settings: { level: "-O3", lossy: 0, colors: 0, method: "", dither: "", scale: 100 } },
-  { title: "Light Lossy", settings: { level: "-O3", lossy: 30, colors: 0, method: "", dither: "", scale: 100 } },
-  { title: "Medium Lossy", settings: { level: "-O3", lossy: 80, colors: 0, method: "", dither: "", scale: 100 } },
-  { title: "Heavy Lossy", settings: { level: "-O3", lossy: 200, colors: 0, method: "", dither: "", scale: 100 } },
-  { title: "64 Colors", settings: { level: "-O3", lossy: 80, colors: 64, method: "", dither: "", scale: 100 } },
-  { title: "Half Size", settings: { level: "-O3", lossy: 80, colors: 0, method: "", dither: "", scale: 50 } }
-];
-
 // Bits per pixel per frame for each quality name. The encoder treats the resulting bitrate as a
 // ceiling: a still screen uses far less, and fast motion cannot make the file balloon.
 const WEBM_QUALITY = {
@@ -31,9 +21,20 @@ const MAX_FRAMES = 1200;
 
 const $ = (id) => document.getElementById(id);
 
-// state.source describes the dropped file. state.run goes up by one on every new file and every
-// conversion, so work that belongs to an older run can tell it is stale and stop.
-const state = { run: 0, source: null, baseGif: null, frames: null, urls: [], sourceUrls: [], busy: false };
+// state.source describes the dropped file. state.plan holds the trim and size choices of the last
+// press of Convert. state.baseGif is the GIF that Gifsicle starts from.
+//
+// Three counters decide what is current. Each one goes up when its input changes, and any work
+// started under an older number stops, or has its result thrown away:
+//   baseGen  a new file or a new press of Convert
+//   gifGen   a change to the GIF settings
+//   webmGen  a change to the WebM settings
+const state = {
+  source: null, plan: null, baseGif: null,
+  baseGen: 0, gifGen: 0, webmGen: 0, webmReqGen: 0, webmDoneGen: 0,
+  laneRunning: false, selectedId: "gif",
+  urls: [], sourceUrls: []
+};
 
 // ---------- helpers ----------
 
@@ -81,9 +82,6 @@ function message(e) {
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
 class StaleRun extends Error {}
-function checkRun(run) {
-  if (run !== state.run) throw new StaleRun();
-}
 
 // ---------- Gifsicle ----------
 
@@ -98,6 +96,21 @@ function flagsFor(s) {
   }
   if (s.scale < 100) flags.push("--scale " + (s.scale / 100));
   return flags.join(" ");
+}
+
+// The Gifsicle wrapper starts a worker for each job and offers no way to stop one. Recording the
+// workers it creates makes it possible to end a job whose settings have since changed.
+const gifWorkers = new Set();
+const NativeWorker = window.Worker;
+window.Worker = class extends NativeWorker {
+  constructor(...args) {
+    super(...args);
+    gifWorkers.add(this);
+  }
+};
+function stopGifsicle() {
+  gifWorkers.forEach((w) => w.terminate());
+  gifWorkers.clear();
 }
 
 async function gifsicleRun(buffer, command) {
@@ -348,6 +361,9 @@ async function createWebmWriter(frames, options) {
       // Do not let frames pile up in the encoder on long clips.
       while (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 5));
     },
+    abort() {
+      try { encoder.close(); } catch (e) { /* already closed */ }
+    },
     async finish() {
       // A WebM file ends at the start time of its last frame, which would cut off the time the
       // final frame is held. Repeating the final picture at the end time keeps the full length.
@@ -363,11 +379,6 @@ async function createWebmWriter(frames, options) {
       };
     }
   };
-}
-
-function webmFlags(options, result) {
-  const q = options.quality.charAt(0).toUpperCase() + options.quality.slice(1);
-  return result.codec + ", " + q + " quality, " + result.width + " x " + result.height;
 }
 
 // ---------- GIF writing (from video frames) ----------
@@ -517,10 +528,22 @@ function createExactGifWriter(width, height) {
 }
 
 // ---------- results list ----------
+// Three rows: Original, GIF, and WebM. A row is "pending" while its file is being made.
 
-function showInStage(row) {
-  [...$("results").children].forEach((r) => r.classList.toggle("selected", r === row));
+function rowById(id) {
+  return $("results").querySelector('.row[data-id="' + id + '"]');
+}
+
+function showSelected() {
+  [...$("results").children].forEach((r) => r.classList.toggle("selected", r.dataset.id === state.selectedId));
+  const row = rowById(state.selectedId);
   const stage = $("resultStage");
+  if (!row) return;
+  if (!row.dataset.url) {
+    stage.textContent = row.dataset.failed ? "" : "Rendering";
+    $("resultName").textContent = "";
+    return;
+  }
   stage.textContent = "";
   let node;
   if (row.dataset.media === "video") {
@@ -536,32 +559,36 @@ function showInStage(row) {
   $("resultName").textContent = row.dataset.title + ", " + row.dataset.sizeText;
 }
 
-function makeRow({ id, title, flags, blob, media, filename, onTweak, tweakLabel, isOriginal }) {
+// blob is left out for a pending row. status replaces the size text on a pending or failed row.
+function makeRow({ id, title, flags, blob, media, filename, status, failed }) {
   const row = document.createElement("div");
   row.className = "row";
   row.tabIndex = 0;
   row.setAttribute("role", "button");
-  if (id) row.dataset.id = id;
+  row.dataset.id = id;
   row.dataset.title = title;
   row.dataset.media = media;
-  row.dataset.url = makeUrl(blob);
-  row.dataset.sizeText = formatBytes(blob.size);
+  if (failed) row.dataset.failed = "1";
+  if (blob) {
+    row.dataset.url = makeUrl(blob);
+    row.dataset.sizeText = formatBytes(blob.size);
+  }
 
   const h3 = document.createElement("h3");
   h3.textContent = title;
   const size = document.createElement("p");
-  size.className = "size";
-  size.textContent = formatBytes(blob.size);
+  size.className = blob ? "size" : "size waiting";
+  size.textContent = blob ? formatBytes(blob.size) : status;
   const fl = document.createElement("p");
   fl.className = "flags";
   fl.textContent = flags;
   const delta = document.createElement("p");
   delta.className = "delta";
-  delta.textContent = isOriginal ? "" : deltaText(blob.size, state.source.size);
+  delta.textContent = blob && id !== "original" ? deltaText(blob.size, state.source.size) : "";
 
   const actions = document.createElement("div");
   actions.className = "actions";
-  if (!isOriginal) {
+  if (blob && id !== "original") {
     const dl = document.createElement("button");
     dl.type = "button";
     dl.className = "secondary";
@@ -569,32 +596,29 @@ function makeRow({ id, title, flags, blob, media, filename, onTweak, tweakLabel,
     dl.addEventListener("click", (e) => { e.stopPropagation(); download(blob, filename); });
     actions.appendChild(dl);
   }
-  if (onTweak) {
-    const tw = document.createElement("button");
-    tw.type = "button";
-    tw.className = "plain";
-    tw.textContent = tweakLabel || "Tweak These Settings";
-    tw.addEventListener("click", (e) => { e.stopPropagation(); onTweak(); });
-    actions.appendChild(tw);
-  }
 
   row.append(h3, size, fl, delta, actions);
-  row.addEventListener("click", () => showInStage(row));
+  const select = () => { state.selectedId = id; showSelected(); };
+  row.addEventListener("click", select);
   row.addEventListener("keydown", (e) => {
-    if (e.target === row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); showInStage(row); }
+    if (e.target === row && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); select(); }
   });
   return row;
 }
 
-// Adds a row, or replaces the row with the same id (used by the two custom results).
-function putRow(row, select) {
-  const old = row.dataset.id ? $("results").querySelector('.row[data-id="' + row.dataset.id + '"]') : null;
-  if (old) old.replaceWith(row);
-  else $("results").appendChild(row);
-  if (select) showInStage(row);
+// Adds a row, or replaces the row that has the same id.
+function putRow(row) {
+  const old = rowById(row.dataset.id);
+  if (old) {
+    if (old.dataset.url) URL.revokeObjectURL(old.dataset.url);
+    old.replaceWith(row);
+  } else {
+    $("results").appendChild(row);
+  }
+  if (row.dataset.id === state.selectedId) showSelected();
 }
 
-// ---------- settings panels ----------
+// ---------- settings ----------
 
 function readGifSettings() {
   return {
@@ -607,19 +631,13 @@ function readGifSettings() {
   };
 }
 
-function loadGifSettings(s) {
-  $("optLevel").value = s.level;
-  $("lossy").value = s.lossy;
-  $("colors").value = s.colors;
-  $("colorMethod").value = s.method;
-  $("dither").value = s.dither;
-  $("scale").value = s.scale;
-  refreshOutputs();
-  $("gifSettings").scrollIntoView({ block: "start" });
-}
-
 function readWebmSettings() {
   return { quality: $("webmQuality").value, scale: Number($("webmScale").value), background: $("webmBg").value };
+}
+
+function webmLabel(options) {
+  const q = options.quality.charAt(0).toUpperCase() + options.quality.slice(1);
+  return q + " quality, " + options.scale + "% scale";
 }
 
 function refreshOutputs() {
@@ -630,58 +648,183 @@ function refreshOutputs() {
   $("webmScaleOut").textContent = $("webmScale").value + "%";
 }
 
-function setBusy(busy) {
-  state.busy = busy;
-  ["convert", "runCustom", "runWebm", "trimStart", "trimEnd", "fps", "maxWidth"].forEach((id) => { $(id).disabled = busy; });
-  if (!busy) {
-    $("runCustom").disabled = !state.baseGif;
-    $("runWebm").disabled = !state.frames || !webmSupported();
-  }
-}
+// ---------- GIF rendering ----------
 
-async function runCustomGif() {
-  const run = state.run;
+let gifTimer = null;
+
+// Runs Gifsicle with the current GIF settings. A result from older settings is thrown away.
+async function startGif() {
+  if (!state.source || !state.baseGif) return;
+  const g = state.gifGen;
+  const b = state.baseGen;
   const settings = readGifSettings();
-  setBusy(true);
-  $("progress").textContent = "Optimizing the GIF.";
+  const current = () => g === state.gifGen && b === state.baseGen;
   try {
     const blob = await optimizeGif(settings);
-    checkRun(run);
+    if (!current()) return;
     putRow(makeRow({
-      id: "custom-gif", title: "Custom GIF", flags: flagsFor(settings), blob, media: "image",
+      id: "gif", title: "GIF", flags: flagsFor(settings), blob, media: "image",
       filename: state.source.name + "-optimized.gif"
-    }), true);
-    $("resultsSection").scrollIntoView({ block: "start" });
+    }));
   } catch (e) {
-    if (!(e instanceof StaleRun)) showError("Gifsicle could not process this file with these settings. " + message(e));
-  } finally {
-    if (run === state.run) { $("progress").textContent = ""; setBusy(false); }
+    if (!current()) return;
+    showError("Gifsicle could not make the GIF with these settings. " + message(e));
+    putRow(makeRow({ id: "gif", title: "GIF", flags: flagsFor(settings), media: "image", status: "Failed", failed: true }));
   }
 }
 
-async function runCustomWebm() {
-  const run = state.run;
-  const options = readWebmSettings();
-  const frames = state.frames;
-  setBusy(true);
+// A GIF setting changed: stop the GIF being made and make a new one with the new settings.
+function gifSettingsChanged() {
+  refreshOutputs();
+  if (!state.plan) return;
+  state.gifGen += 1;
+  stopGifsicle();
+  state.selectedId = "gif";
+  putRow(makeRow({ id: "gif", title: "GIF", flags: flagsFor(readGifSettings()), media: "image", status: "Rendering" }));
+  clearTimeout(gifTimer);
+  // Wait for a short pause in slider movement before starting.
+  gifTimer = setTimeout(startGif, 200);
+}
+
+// ---------- WebM rendering and the frame pass ----------
+
+let webmTimer = null;
+
+function webmFailed(e, gen) {
+  if (gen !== state.webmGen) return;
+  state.webmDoneGen = gen;
+  showError("No WebM was made. " + message(e));
+  putRow(makeRow({ id: "webm", title: "WebM", flags: webmLabel(readWebmSettings()), media: "video", status: "Failed", failed: true }));
+}
+
+// A WebM setting changed: stop the WebM being made and make a new one with the new settings.
+function webmSettingsChanged() {
+  refreshOutputs();
+  if (!state.plan) return;
+  state.webmGen += 1;
+  state.selectedId = "webm";
+  putRow(makeRow({ id: "webm", title: "WebM", flags: webmLabel(readWebmSettings()), media: "video", status: "Rendering" }));
+  clearTimeout(webmTimer);
+  const gen = state.webmGen;
+  webmTimer = setTimeout(() => {
+    if (gen !== state.webmGen) return;
+    state.webmReqGen = gen;
+    frameLane();
+  }, 200);
+}
+
+// Everything that reads frames runs here, one pass at a time, because a video can only be read
+// at one position at once. A pass makes the starting GIF, the WebM, or both, depending on what
+// is missing. It checks the counters on every frame and stops as soon as its work is out of date.
+async function frameLane() {
+  if (state.laneRunning) return;
+  state.laneRunning = true;
   try {
-    const writer = await createWebmWriter(frames, options);
-    await frames.each(async (canvas, i, delayMs) => {
-      checkRun(run);
-      $("progress").textContent = "Encoding frame " + (i + 1) + " of " + frames.count + ".";
-      await writer.add(canvas, delayMs);
-    });
-    const result = await writer.finish();
-    checkRun(run);
-    putRow(makeRow({
-      id: "custom-webm", title: "Custom WebM", flags: webmFlags(options, result), blob: result.blob, media: "video",
-      filename: state.source.name + ".webm"
-    }), true);
-    $("resultsSection").scrollIntoView({ block: "start" });
-  } catch (e) {
-    if (!(e instanceof StaleRun)) showError("The WebM could not be made. " + message(e));
+    while (true) {
+      const source = state.source;
+      const plan = state.plan;
+      if (!source || !plan) break;
+      const bg = state.baseGen;
+      const wg = state.webmGen;
+      const needBase = !state.baseGif;
+      const needWebm = state.webmReqGen === wg && state.webmDoneGen !== wg;
+      if (!needBase && !needWebm) break;
+
+      let gifWriter = null;
+      let webmWriter = null;
+      try {
+        const frames = source.kind === "gif"
+          ? gifFrameSource(source.decoded, plan.startMs, plan.endMs)
+          : videoFrameSource(source, plan.startMs, plan.endMs, plan.fps, plan.maxWidth);
+
+        if (needBase) {
+          if (source.kind === "video") {
+            if (frames.count > MAX_FRAMES) {
+              throw new Error("That selection is " + frames.count + " frames, and the limit is " + MAX_FRAMES + ". Trim it shorter or lower the frame rate.");
+            }
+            $("progress").textContent = "Choosing colors.";
+            const pixels = await frames.samplePixels(12);
+            if (state.baseGen !== bg) throw new StaleRun();
+            gifWriter = createGifWriter(frames.width, frames.height, buildPalette(pixels));
+          } else {
+            // A trimmed GIF is written again from its frames.
+            gifWriter = createExactGifWriter(frames.width, frames.height);
+          }
+        }
+
+        const webmOptions = readWebmSettings();
+        if (needWebm) {
+          try {
+            webmWriter = await createWebmWriter(frames, webmOptions);
+          } catch (e) {
+            webmFailed(e, wg);
+          }
+        }
+
+        if (gifWriter || webmWriter) {
+          await frames.each(async (canvas, i, delayMs) => {
+            if (state.baseGen !== bg) throw new StaleRun();
+            if (webmWriter && state.webmGen !== wg) {
+              // The WebM settings changed. Keep going only if this pass is also making the GIF.
+              webmWriter.abort();
+              webmWriter = null;
+              if (!gifWriter) throw new StaleRun();
+            }
+            $("progress").textContent = "Reading frame " + (i + 1) + " of " + frames.count + ".";
+            if (gifWriter) gifWriter.add(canvas, delayMs);
+            if (webmWriter) {
+              try {
+                await webmWriter.add(canvas, delayMs);
+              } catch (e) {
+                webmFailed(e, wg);
+                webmWriter = null;
+                if (!gifWriter) throw new StaleRun();
+              }
+            }
+            // Give the page a moment to react to clicks and slider moves.
+            if (i % 2 === 0) await pause();
+          });
+        }
+        if (state.baseGen !== bg) throw new StaleRun();
+
+        if (gifWriter) {
+          state.baseGif = gifWriter.finish();
+          startGif();
+        }
+        if (webmWriter) {
+          const writer = webmWriter;
+          webmWriter = null;
+          const result = await writer.finish();
+          if (state.baseGen === bg && state.webmGen === wg) {
+            state.webmDoneGen = wg;
+            putRow(makeRow({
+              id: "webm", title: "WebM",
+              flags: result.codec + ", " + webmLabel(webmOptions) + ", " + result.width + " x " + result.height,
+              blob: result.blob, media: "video", filename: source.name + ".webm"
+            }));
+          }
+        }
+      } catch (e) {
+        if (webmWriter) webmWriter.abort();
+        if (!(e instanceof StaleRun)) {
+          // A real failure. Stop instead of trying the same pass again.
+          if (state.baseGen === bg) {
+            showError("The conversion stopped. " + message(e));
+            state.plan = null;
+            ["gif", "webm"].forEach((id) => {
+              const row = rowById(id);
+              if (row && !row.dataset.url) {
+                putRow(makeRow({ id, title: row.dataset.title, flags: "", media: row.dataset.media, status: "Failed", failed: true }));
+              }
+            });
+          }
+          break;
+        }
+      }
+    }
   } finally {
-    if (run === state.run) { $("progress").textContent = ""; setBusy(false); }
+    state.laneRunning = false;
+    $("progress").textContent = "";
   }
 }
 
@@ -787,17 +930,21 @@ async function loadFile(file) {
     return;
   }
 
-  // A new file replaces everything from the previous one.
-  state.run += 1;
-  state.urls.forEach((u) => URL.revokeObjectURL(u));
+  // A new file replaces everything from the previous one and stops any work on it.
+  state.baseGen += 1;
+  state.gifGen += 1;
+  state.webmGen += 1;
+  stopGifsicle();
+  clearTimeout(gifTimer);
+  clearTimeout(webmTimer);
   state.sourceUrls.forEach((u) => URL.revokeObjectURL(u));
-  state.urls = [];
   state.sourceUrls = sourceUrls;
   source.fileName = file.name || (isGif ? "animation.gif" : "video");
   source.name = source.fileName.replace(/\.[a-z0-9]+$/i, "") || "animation";
   state.source = source;
+  state.plan = null;
   state.baseGif = null;
-  state.frames = null;
+  state.selectedId = "gif";
 
   const facts = [
     [formatBytes(source.size), "File size"],
@@ -834,131 +981,63 @@ async function loadFile(file) {
   refreshTrim(null);
   showSourceAt(0);
 
+  [...$("results").children].forEach((r) => { if (r.dataset.url) URL.revokeObjectURL(r.dataset.url); });
   $("results").textContent = "";
   $("resultStage").textContent = "";
   $("resultName").textContent = "";
   $("progress").textContent = "";
   $("sourceSection").hidden = false;
   $("resultsSection").hidden = true;
-  $("settingsSection").hidden = true;
-  setBusy(false);
 
-  // A GIF is converted right away, as before. A video waits for trim and size choices.
+  // A GIF is converted right away. A video waits for trim and size choices.
   if (isGif) convert();
 }
 
 // ---------- conversion ----------
 
-async function convert() {
+// Starts over from the source with the current trim and size choices. Anything still being made
+// from an earlier press is stopped.
+function convert() {
   const source = state.source;
-  if (!source || state.busy) return;
-  const run = ++state.run;
+  if (!source) return;
   showError("");
-  state.urls.forEach((u) => URL.revokeObjectURL(u));
-  state.urls = [];
+  state.baseGen += 1;
+  state.gifGen += 1;
+  state.webmGen += 1;
+  state.webmReqGen = state.webmGen;
+  stopGifsicle();
+  clearTimeout(gifTimer);
+  clearTimeout(webmTimer);
+
+  const { startMs, endMs } = trimRange();
+  state.plan = { startMs, endMs, fps: Number($("fps").value), maxWidth: Number($("maxWidth").value) };
+  // An untrimmed GIF goes to Gifsicle as it is. Anything else gets its starting GIF from a frame pass.
   state.baseGif = null;
-  state.frames = null;
+  if (source.kind === "gif") {
+    const r = gifFrameRange(source.decoded, startMs, endMs);
+    if (r.first === 0 && r.last === source.decoded.frames.length - 1) state.baseGif = source.buffer;
+  }
+
+  [...$("results").children].forEach((r) => { if (r.dataset.url) URL.revokeObjectURL(r.dataset.url); });
   $("results").textContent = "";
   $("resultStage").textContent = "";
   $("resultName").textContent = "";
   $("resultsSection").hidden = false;
-  $("settingsSection").hidden = false;
-  setBusy(true);
 
-  const { startMs, endMs } = trimRange();
-  const webmOptions = { quality: "medium", scale: 100, background: "#ffffff" };
-  const total = PRESETS.length;
-
-  try {
-    putRow(makeRow({
-      title: "Original", flags: source.fileName, blob: source.blob,
-      media: source.kind === "video" ? "video" : "image", isOriginal: true
-    }), true);
-
-    let frames;
-    let gifWriter = null;
-    if (source.kind === "gif") {
-      frames = gifFrameSource(source.decoded, startMs, endMs);
-      const whole = frames.first === 0 && frames.last === source.decoded.frames.length - 1;
-      // An untrimmed GIF goes to Gifsicle as it is. A trimmed one is written again from its frames.
-      if (!whole) gifWriter = createExactGifWriter(frames.width, frames.height);
-    } else {
-      frames = videoFrameSource(source, startMs, endMs, Number($("fps").value), Number($("maxWidth").value));
-      if (frames.count > MAX_FRAMES) {
-        throw new Error("That selection is " + frames.count + " frames, and the limit is " + MAX_FRAMES + ". Trim it shorter or lower the frame rate.");
-      }
-      $("progress").textContent = "Choosing colors.";
-      const pixels = await frames.samplePixels(12);
-      checkRun(run);
-      gifWriter = createGifWriter(frames.width, frames.height, buildPalette(pixels));
-    }
-    state.frames = frames;
-
-    // One pass over the frames feeds the WebM and, for a video, the first GIF.
-    let webmWriter = null;
-    let webmError = null;
-    try {
-      webmWriter = await createWebmWriter(frames, webmOptions);
-    } catch (e) {
-      webmError = e;
-    }
-    if (webmWriter || gifWriter) {
-      await frames.each(async (canvas, i, delayMs) => {
-        checkRun(run);
-        $("progress").textContent = "Reading frame " + (i + 1) + " of " + frames.count + ".";
-        if (gifWriter) gifWriter.add(canvas, delayMs);
-        if (webmWriter) {
-          try { await webmWriter.add(canvas, delayMs); } catch (e) { webmError = e; webmWriter = null; }
-        }
-        if (gifWriter && i % 4 === 0) await pause();
-      });
-    }
-    if (webmWriter) {
-      try {
-        const result = await webmWriter.finish();
-        checkRun(run);
-        putRow(makeRow({
-          title: "WebM", flags: webmFlags(webmOptions, result), blob: result.blob, media: "video",
-          filename: source.name + ".webm", tweakLabel: "Tweak WebM Settings",
-          onTweak: () => {
-            $("webmQuality").value = webmOptions.quality;
-            $("webmScale").value = webmOptions.scale;
-            $("webmBg").value = webmOptions.background;
-            refreshOutputs();
-            $("webmSettings").scrollIntoView({ block: "start" });
-          }
-        }), false);
-      } catch (e) {
-        if (e instanceof StaleRun) throw e;
-        webmError = e;
-      }
-    }
-    if (webmError) showError("No WebM was made. " + message(webmError));
-
-    // The GIF that Gifsicle starts from.
-    state.baseGif = gifWriter ? gifWriter.finish() : source.buffer;
-
-    for (let k = 0; k < PRESETS.length; k++) {
-      const preset = PRESETS[k];
-      $("progress").textContent = "Making GIF " + (k + 1) + " of " + total + ".";
-      try {
-        const blob = await optimizeGif(preset.settings);
-        checkRun(run);
-        putRow(makeRow({
-          title: preset.title, flags: flagsFor(preset.settings), blob, media: "image",
-          filename: source.name + "-" + preset.title.toLowerCase().replace(/\s+/g, "-") + ".gif",
-          onTweak: () => loadGifSettings(preset.settings)
-        }), false);
-      } catch (e) {
-        if (e instanceof StaleRun) throw e;
-        showError("Gifsicle failed on the " + preset.title + " version. " + message(e));
-      }
-    }
-  } catch (e) {
-    if (!(e instanceof StaleRun)) showError("The conversion stopped. " + message(e));
-  } finally {
-    if (run === state.run) { $("progress").textContent = ""; setBusy(false); }
+  putRow(makeRow({
+    id: "original", title: "Original", flags: source.fileName, blob: source.blob,
+    media: source.kind === "video" ? "video" : "image"
+  }));
+  putRow(makeRow({ id: "gif", title: "GIF", flags: flagsFor(readGifSettings()), media: "image", status: "Rendering" }));
+  if (webmSupported()) {
+    putRow(makeRow({ id: "webm", title: "WebM", flags: webmLabel(readWebmSettings()), media: "video", status: "Rendering" }));
+  } else {
+    state.webmDoneGen = state.webmGen;
+    putRow(makeRow({ id: "webm", title: "WebM", flags: "This browser cannot encode video.", media: "video", status: "Unavailable", failed: true }));
   }
+
+  if (state.baseGif) startGif();
+  frameLane();
 }
 
 // ---------- wiring ----------
@@ -990,7 +1069,6 @@ window.addEventListener("drop", (e) => e.preventDefault());
 $("trimStart").addEventListener("input", () => refreshTrim("start"));
 $("trimEnd").addEventListener("input", () => refreshTrim("end"));
 $("convert").addEventListener("click", convert);
-["lossy", "colors", "scale", "webmScale"].forEach((id) => $(id).addEventListener("input", refreshOutputs));
-$("runCustom").addEventListener("click", runCustomGif);
-$("runWebm").addEventListener("click", runCustomWebm);
+["optLevel", "lossy", "colors", "colorMethod", "dither", "scale"].forEach((id) => $(id).addEventListener("input", gifSettingsChanged));
+["webmQuality", "webmScale", "webmBg"].forEach((id) => $(id).addEventListener("input", webmSettingsChanged));
 refreshOutputs();

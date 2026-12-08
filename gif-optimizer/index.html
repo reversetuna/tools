@@ -82,7 +82,9 @@
     .row .actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .row .actions:empty { display: none; }
 
-    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 48px; }
+    .sub { margin: 36px 0 16px; font-size: 24px; font-weight: 600; }
+    .row .size.waiting { font-size: 16px; font-weight: 400; line-height: 1.4; }
+    .stage { font-size: 14px; }
   </style>
 </head>
 <body>
@@ -93,7 +95,7 @@
 
     <main>
       <h1>GIF Optimizer</h1>
-      <p class="lead">Shrink a GIF, or turn a GIF, MP4, or MOV into a smaller GIF and a WebM video. Trim the start and end first if you need to.</p>
+      <p class="lead">Turn a GIF, MP4, or MOV into a smaller GIF and a WebM video. Trim the start and end, then adjust the settings until the size and quality are right.</p>
 
       <label class="drop" id="drop" tabindex="0">
         <strong>Drop a GIF or Video Here</strong>
@@ -152,14 +154,8 @@
           <div>
             <p class="note" id="progress"></p>
             <div class="rows" id="results"></div>
-          </div>
-        </div>
-      </section>
 
-      <section id="settingsSection" hidden>
-        <div class="panels">
-          <div>
-            <h2 id="gifSettings">GIF Settings</h2>
+            <h3 class="sub">GIF Settings</h3>
             <div class="field">
               <label for="optLevel">Optimization level</label>
               <select id="optLevel">
@@ -201,11 +197,8 @@
               <label for="scale">Scale <output id="scaleOut"></output></label>
               <input type="range" id="scale" min="10" max="100" step="5" value="100">
             </div>
-            <button type="button" class="secondary" id="runCustom">Optimize GIF</button>
-          </div>
 
-          <div>
-            <h2 id="webmSettings">WebM Settings</h2>
+            <h3 class="sub">WebM Settings</h3>
             <div class="field">
               <label for="webmQuality">Quality</label>
               <select id="webmQuality">
@@ -226,7 +219,6 @@
               </select>
               <small>The WebM has no transparency. Clear areas of a GIF are filled with this color.</small>
             </div>
-            <button type="button" class="secondary" id="runWebm">Convert to WebM</button>
           </div>
         </div>
       </section>
