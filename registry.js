@@ -6,11 +6,7 @@ window.SITE = {
   tagline: "Small web tools. Everything runs in your browser, with no accounts and no server.",
   noun: "tool",
   nounPlural: "tools",
-  source: "https://github.com/reversetuna/tools",
-  links: [
-    { name: "Tools", url: "https://tools.reversetuna.com/" },
-    { name: "Experiments", url: "https://exp.reversetuna.com/" }
-  ]
+  source: "https://github.com/reversetuna/tools"
 };
 
 // One entry per tool. Fields:

@@ -8,15 +8,6 @@
   document.getElementById("tagline").textContent = site.tagline;
   document.getElementById("source").href = site.source;
 
-  var nav = document.getElementById("nav");
-  site.links.forEach(function (link) {
-    var a = document.createElement("a");
-    a.href = link.url;
-    a.textContent = link.name;
-    if (link.name === site.title) a.className = "here";
-    nav.appendChild(a);
-  });
-
   var search = document.getElementById("search");
   var list = document.getElementById("list");
   search.placeholder = "Search " + entries.length + " " + (entries.length === 1 ? site.noun : site.nounPlural);
