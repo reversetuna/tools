@@ -19,4 +19,10 @@ window.SITE = {
 //   description  One plain sentence saying what it does
 //   category     Optional section name on the homepage, for example "Images"
 window.ENTRIES = [
+  {
+    name: "GIF Optimizer",
+    path: "gif-optimizer/",
+    description: "Shrink an animated GIF with Gifsicle and compare the results, or convert it to a WebM video.",
+    category: "Images"
+  }
 ];

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GIF Optimizer</title>
+  <link rel="stylesheet" href="../assets/base.css">
+  <style>
+    main { padding: 48px 0 0; }
+    main h1 { font-size: 32px; }
+    .lead { margin-top: 12px; max-width: 620px; }
+    section { margin-top: 48px; }
+    section h2 { margin-bottom: 16px; }
+
+    .drop {
+      display: block;
+      margin-top: 32px;
+      padding: 56px 24px;
+      border: 2px dashed #000;
+      text-align: center;
+      cursor: pointer;
+    }
+    .drop.over { border-color: var(--gold); background: var(--band); }
+    .drop:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+    .drop strong { display: block; font-size: 24px; font-weight: 600; line-height: 1.1; }
+    .drop span { display: block; margin-top: 8px; font-size: 14px; }
+
+    .error { margin-top: 16px; padding: 12px 16px; border: 1px solid #000; border-left: 6px solid #b3261e; }
+
+    /* Flush grid of result cards, same rule pattern as the homepage. */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      padding: 1px 0 0 1px;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      margin: -1px 0 0 -1px;
+      border: 1px solid #000;
+      min-width: 0;
+    }
+    .card .preview {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 220px;
+      padding: 12px;
+      background: var(--band);
+      border-bottom: 1px solid #000;
+    }
+    .card .preview img, .card .preview video { max-width: 100%; max-height: 100%; display: block; }
+    .card .body { display: flex; flex-direction: column; flex: 1; gap: 6px; padding: 16px; }
+    .card h3 { font-weight: 700; }
+    .card .flags { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+    .card .size { font-size: 24px; font-weight: 600; line-height: 1.1; margin-top: 6px; }
+    .card .delta { font-size: 14px; }
+    .card .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 12px; }
+    .card.best { outline: 2px solid var(--gold); outline-offset: -3px; }
+
+    button { padding: 12px 16px; }
+    button.plain { background: #fff; color: #000; border: 1px solid #000; padding: 11px 15px; }
+    button:disabled { opacity: 0.4; cursor: default; }
+
+    .facts { display: flex; flex-wrap: wrap; gap: 8px 32px; margin: 0; padding: 0; list-style: none; }
+    .facts li span { display: block; font-size: 14px; color: var(--muted); }
+    .facts li b { font-size: 24px; font-weight: 600; line-height: 1.2; }
+
+    .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 48px; }
+    .field { margin-bottom: 20px; }
+    .field label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-weight: 600; }
+    .field label output { font-weight: 400; }
+    .field select { width: 100%; }
+    .field input[type="range"] { width: 100%; margin: 0; accent-color: #000; }
+    .field small { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+    .note { font-size: 14px; }
+    #customSlot, #webmSlot { margin-top: 24px; }
+    #customSlot .card, #webmSlot .card { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="bar">
+      <a href="../">Back to all</a>
+    </header>
+
+    <main>
+      <h1>GIF Optimizer</h1>
+      <p class="lead">Shrink an animated GIF with Gifsicle and compare the results side by side, or convert it to a WebM video. The file never leaves your browser.</p>
+
+      <label class="drop" id="drop" tabindex="0">
+        <strong>Drop a GIF Here</strong>
+        <span>or click to choose a file</span>
+        <input type="file" id="file" accept="image/gif,.gif" hidden>
+      </label>
+      <p class="error" id="error" hidden></p>
+
+      <section id="originalSection" hidden>
+        <h2>Original</h2>
+        <ul class="facts" id="facts"></ul>
+      </section>
+
+      <section id="resultsSection" hidden>
+        <h2>Results</h2>
+        <p class="note" id="progress"></p>
+        <div class="grid" id="results"></div>
+      </section>
+
+      <section id="settingsSection" hidden>
+        <div class="panels">
+          <div>
+            <h2 id="gifSettings">GIF Settings</h2>
+            <div class="field">
+              <label for="optLevel">Optimization level</label>
+              <select id="optLevel">
+                <option value="-O1">-O1 (fastest)</option>
+                <option value="-O2">-O2 (normal)</option>
+                <option value="-O3" selected>-O3 (smallest)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="lossy">Lossy <output id="lossyOut"></output></label>
+              <input type="range" id="lossy" min="0" max="200" step="5" value="0">
+              <small>0 keeps every pixel. Higher values allow more visible noise for a smaller file.</small>
+            </div>
+            <div class="field">
+              <label for="colors">Colors <output id="colorsOut"></output></label>
+              <input type="range" id="colors" min="0" max="256" step="2" value="0">
+              <small>0 keeps the original palette. A GIF can hold at most 256 colors.</small>
+            </div>
+            <div class="field">
+              <label for="colorMethod">Color reduction method</label>
+              <select id="colorMethod">
+                <option value="">Default</option>
+                <option value="diversity">Diversity</option>
+                <option value="blend-diversity">Blend diversity</option>
+                <option value="median-cut">Median cut</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="dither">Dither</label>
+              <select id="dither">
+                <option value="">Default</option>
+                <option value="none">None</option>
+                <option value="floyd-steinberg">Floyd-Steinberg</option>
+                <option value="ordered">Ordered</option>
+                <option value="halftone">Halftone</option>
+              </select>
+              <small>Color method and dither only matter when Colors is above 0.</small>
+            </div>
+            <div class="field">
+              <label for="scale">Scale <output id="scaleOut"></output></label>
+              <input type="range" id="scale" min="10" max="100" step="5" value="100">
+            </div>
+            <button type="button" id="runCustom">Optimize GIF</button>
+            <div id="customSlot"></div>
+          </div>
+
+          <div>
+            <h2 id="webmSettings">WebM Settings</h2>
+            <div class="field">
+              <label for="webmQuality">Quality</label>
+              <select id="webmQuality">
+                <option value="high">High</option>
+                <option value="medium" selected>Medium</option>
+                <option value="low">Low</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="webmScale">Scale <output id="webmScaleOut"></output></label>
+              <input type="range" id="webmScale" min="10" max="100" step="5" value="100">
+            </div>
+            <div class="field">
+              <label for="webmBg">Background</label>
+              <select id="webmBg">
+                <option value="#ffffff" selected>White</option>
+                <option value="#000000">Black</option>
+              </select>
+              <small>WebM video made here has no transparency, so clear areas of the GIF are filled with this color.</small>
+            </div>
+            <button type="button" class="secondary" id="runWebm">Convert to WebM</button>
+            <div id="webmSlot"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      GIF compression by <a href="https://github.com/kohler/gifsicle">Gifsicle</a> (GPL version 2), run in the browser through
+      <a href="https://github.com/renzhezhilu/gifsicle-wasm-browser">gifsicle-wasm-browser</a>.
+      GIF decoding by <a href="https://github.com/matt-way/gifuct-js">gifuct-js</a>.
+      WebM files written with <a href="https://github.com/Vanilagy/webm-muxer">webm-muxer</a>.
+    </footer>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
