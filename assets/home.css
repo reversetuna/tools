@@ -1,37 +1,39 @@
 /* Homepage only. */
-.intro { padding: 72px 0 40px; }
-.intro p { margin-top: 16px; max-width: 560px; }
 
-.search { display: block; width: 100%; }
+.intro { padding: 88px 0 36px; }
+.intro h1 { font-size: 120px; font-weight: 800; letter-spacing: -0.05em; line-height: 0.9; color: var(--blue); }
+.intro p { margin-top: 20px; max-width: 520px; font-size: 20px; color: var(--muted); }
+
+.search { display: block; width: 100%; padding: 16px 24px; border-radius: 999px; font-size: 18px; }
 .search[hidden] { display: none; }
 .search::-webkit-search-cancel-button { -webkit-appearance: none; }
 
 .group { margin-top: 48px; }
 .group h2 { margin-bottom: 16px; }
 
-/* Flush grid with 1px rules. Every cell has a full border and overlaps
-   its neighbors by 1px, so a partly filled row has no stray rules. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  padding: 1px 0 0 1px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
 }
 .cell {
   display: block;
-  min-height: 120px;
-  margin: -1px 0 0 -1px;
-  padding: 16px;
-  border: 1px solid #000;
+  min-height: 150px;
+  padding: 22px;
+  background: var(--surface);
+  color: var(--text);
+  border: 2px solid var(--text);
+  border-radius: 20px;
   text-decoration: none;
 }
-.cell:hover { background: var(--band); }
-.cell:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
-.cell h3 { font-weight: 700; }
-.cell p { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.cell:hover { background: var(--yellow); }
+.cell h3 { font-size: 24px; }
+.cell p { margin-top: 10px; color: var(--muted); font-size: 16px; }
+.cell:hover p { color: var(--text); }
 
 .empty { margin-top: 48px; }
 
 @media (max-width: 600px) {
-  h1 { font-size: 32px; }
-  .intro { padding: 48px 0 32px; }
+  .intro { padding: 48px 0 28px; }
+  .intro h1 { font-size: 72px; }
 }
