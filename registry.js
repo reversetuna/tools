@@ -20,5 +20,11 @@ window.ENTRIES = [
     path: "gif-optimizer/",
     description: "Shrink a GIF, or turn a GIF, MP4, or MOV into a smaller GIF and a WebM video, with trimming.",
     category: "Images"
+  },
+  {
+    name: "CAD Viewer",
+    path: "cad-viewer/",
+    description: "Open a FreeCAD, STEP, IGES, STL, OBJ, or 3MF part to cut it, measure it, check wall thickness and mold draft, or see what changed between two versions.",
+    category: "CAD"
   }
 ];

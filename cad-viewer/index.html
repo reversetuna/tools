@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CAD viewer</title>
+<meta name="claude:search" content="Interactive 3D viewer for CAD parts. Open a FreeCAD, STEP, STL, OBJ or 3MF file, rotate it, switch parts on and off, cut it open, pull it apart, measure it, and color it by wall thickness, by how it releases from a mold, by how far it bends under a load, or by what changed between two versions. Deep blue bar with copper controls across the top and the part on a light background below.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" rel="stylesheet">
+  <script type="module" crossorigin src="./assets/index.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index.css">
+</head>
+<body>
+<header id="bar">
+  <div id="mode" role="group" aria-label="Color by"><span>Color by</span><button data-mode="part">Part</button><button data-mode="thick">Thickness</button><button data-mode="release">Mold release</button><button data-mode="load" hidden>Load test</button><button data-mode="changes">Changes</button></div>
+  <div id="tools">
+    <div id="pick"><a id="home" href="../" hidden>Back to all</a><select id="scene" aria-label="Part" hidden></select><button id="open" class="main">Open file</button><input id="file" type="file" multiple hidden accept=".FCStd,.fcstd,.step,.stp,.iges,.igs,.brep,.brp,.stl,.obj,.3mf"></div>
+    <div id="acts"><button data-panel="partsBox" aria-expanded="false">Parts</button><button data-panel="cutBox" aria-expanded="false">Cut</button><button id="ruler" aria-pressed="false">Measure</button><button data-panel="viewBox" aria-expanded="false">View</button><button id="fit">Fit</button></div>
+  </div>
+  <div id="options" hidden>
+    <div id="thick" class="set" hidden><label>Limit <input id="limit" type="number" min="0.5" max="20" step="0.1" value="2.7"> mm</label></div>
+    <div id="release" class="set" hidden>
+      <div class="pair">Mold splits along <div class="seg" id="split" role="group" aria-label="Mold splits along"><button>X</button><button>Y</button><button>Z</button></div></div>
+      <div class="pair">Slides from <div id="slides" class="chips"></div></div>
+      <label>Minimum draft <input id="draft" type="number" min="0.1" max="10" step="0.1" value="1"> degrees</label>
+    </div>
+    <div id="load" class="set" hidden>
+      <select id="case" aria-label="Push"></select>
+      <label class="slide">Exaggerate <input id="grow" type="range" min="0" max="100" value="60"><span id="times"></span></label>
+    </div>
+    <div id="changes" class="set" hidden>
+      <div class="seg" id="sides" role="group" aria-label="Version"><button>Before</button><button>Changes</button><button>After</button></div>
+      <label id="fine">Ignore under <input id="least" type="number" min="0" max="10" step="0.1" value="0.5"> mm</label>
+      <button id="swap" class="text">Swap old and new</button>
+      <div id="which" class="set"><label>Old <select id="old"></select></label><label>New <select id="new"></select></label></div>
+      <button id="older" class="main">Open the older version</button>
+    </div>
+    <p id="target"></p>
+    <div id="legend"></div>
+  </div>
+</header>
+<main id="stage">
+  <div id="view" tabindex="0" aria-label="3D view"></div>
+  <svg id="triad" viewBox="-40 -40 80 80" aria-hidden="true"></svg>
+  <section id="partsBox" class="panel" hidden>
+    <div class="line"><button id="apart" class="text" aria-pressed="false" hidden>Side by side</button><button id="all" class="text">Show all</button></div>
+    <div id="parts"></div>
+    <label id="pullBox">Pull apart <input id="pull" type="range" min="0" max="100" value="0"></label>
+  </section>
+  <section id="cutBox" class="panel" hidden>
+    <div class="line"><div class="seg" id="axis" role="group" aria-label="Cut across"><button>X</button><button>Y</button><button>Z</button></div><button id="flip" class="text">Flip</button></div>
+    <input id="cut" type="range" min="0" max="1000" value="1000" aria-label="Cut position">
+  </section>
+  <section id="viewBox" class="panel" hidden><button data-v="iso">Iso</button><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="left">Left</button><button data-v="right">Right</button><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button id="up" title="Which axis of the file points up">Z is up</button></section>
+  <div id="read" hidden></div>
+  <div id="info" hidden></div>
+  <div id="busy" hidden><b></b><progress max="1"></progress></div>
+  <div id="empty"><b>Drop a part here</b><span>FreeCAD, STEP, IGES, STL, OBJ or 3MF. Files stay on this device.</span></div>
+</main>
+</body>
+</html>

@@ -4,6 +4,8 @@ Small web tools, published at https://tools.reversetuna.com.
 
 Everything here is a static page that runs in the browser. There is no server and no build step. GitHub Pages serves the repo as it is.
 
+The one exception is `cad-viewer/`. Its TypeScript source is kept elsewhere and only the finished build is copied here, so don't edit those files by hand.
+
 ## Layout
 
 - `index.html` is the homepage. It lists every entry in `registry.js`.
