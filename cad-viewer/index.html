@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>CAD viewer</title>
-<meta name="claude:search" content="Interactive 3D viewer for CAD parts. Open a FreeCAD, STEP, STL, OBJ or 3MF file, rotate it, switch parts on and off, cut it open, pull it apart, measure it, and color it by wall thickness, by how it releases from a mold, by how far it bends under a load, or by what changed between two versions. Deep blue bar with copper controls across the top and the part on a light background below.">
+<meta name="claude:search" content="Interactive 3D viewer for CAD parts. Open a FreeCAD, STEP, STL, OBJ or 3MF file, rotate it, switch parts on and off, make them see-through, cut it open, pull it apart, measure it, and color it by wall thickness, by how it releases from a mold, by how far it bends under a load, or by what changed between two versions. Deep blue bar with copper controls across the top and the part on a light background below.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&display=swap" rel="stylesheet">
@@ -45,6 +45,7 @@
   <section id="partsBox" class="panel" hidden>
     <div class="line"><button id="apart" class="text" aria-pressed="false" hidden>Side by side</button><button id="all" class="text">Show all</button></div>
     <div id="parts"></div>
+    <div id="glassBox" hidden><label>How clear <input id="glass" type="range" min="10" max="95" value="70"></label><button id="solid" class="text">Make all solid</button></div>
     <label id="pullBox">Pull apart <input id="pull" type="range" min="0" max="100" value="0"></label>
   </section>
   <section id="cutBox" class="panel" hidden>
