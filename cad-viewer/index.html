@@ -14,7 +14,7 @@
 <header id="bar">
   <div id="mode" role="group" aria-label="Color by"><span>Color by</span><button data-mode="part">Part</button><button data-mode="thick">Thickness</button><button data-mode="release">Mold release</button><button data-mode="load" hidden>Load test</button><button data-mode="changes">Changes</button></div>
   <div id="tools">
-    <div id="pick"><a id="home" href="../" hidden>Back to all</a><select id="scene" aria-label="Part" hidden></select><button id="open" class="main">Open file</button><input id="file" type="file" multiple hidden accept=".FCStd,.fcstd,.step,.stp,.iges,.igs,.brep,.brp,.stl,.obj,.3mf"></div>
+    <div id="pick" hidden><a id="home" href="../" hidden>Back to all</a><button id="open" class="main">Open file</button><input id="file" type="file" multiple hidden accept=".FCStd,.fcstd,.step,.stp,.iges,.igs,.brep,.brp,.stl,.obj,.3mf"></div>
     <div id="acts"><button data-panel="partsBox" aria-expanded="false">Parts</button><button data-panel="cutBox" aria-expanded="false">Cut</button><button id="ruler" aria-pressed="false">Measure</button><button data-panel="viewBox" aria-expanded="false">View</button><button id="fit">Fit</button></div>
   </div>
   <div id="options" hidden>
@@ -40,8 +40,14 @@
   </div>
 </header>
 <main id="stage">
-  <div id="view" tabindex="0" aria-label="3D view"></div>
-  <svg id="triad" viewBox="-40 -40 80 80" aria-hidden="true"></svg>
+  <div id="space">
+    <div id="view" tabindex="0" aria-label="3D view"></div>
+    <svg id="triad" viewBox="-40 -40 80 80" aria-hidden="true"></svg>
+    <div id="read" hidden></div>
+    <div id="info" hidden></div>
+    <div id="busy" hidden><b></b><progress max="1"></progress></div>
+    <div id="empty" hidden><b>Drop a part here</b><span>FreeCAD, STEP, IGES, STL, OBJ or 3MF. Files stay on this device.</span></div>
+  </div>
   <section id="partsBox" class="panel" hidden>
     <div class="line"><button id="apart" class="text" aria-pressed="false" hidden>Side by side</button><button id="all" class="text">Show all</button></div>
     <div id="parts"></div>
@@ -53,10 +59,6 @@
     <input id="cut" type="range" min="0" max="1000" value="1000" aria-label="Cut position">
   </section>
   <section id="viewBox" class="panel" hidden><button data-v="iso">Iso</button><button data-v="front">Front</button><button data-v="back">Back</button><button data-v="left">Left</button><button data-v="right">Right</button><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button id="up" title="Which axis of the file points up">Z is up</button></section>
-  <div id="read" hidden></div>
-  <div id="info" hidden></div>
-  <div id="busy" hidden><b></b><progress max="1"></progress></div>
-  <div id="empty"><b>Drop a part here</b><span>FreeCAD, STEP, IGES, STL, OBJ or 3MF. Files stay on this device.</span></div>
 </main>
 </body>
 </html>
